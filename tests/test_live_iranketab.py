@@ -85,11 +85,16 @@ async def test_live_recommend(client):
 
 
 async def test_live_lists_and_award_browse(client):
-    r = (await client.call_tool("ik_lists", {"kind": "awards"})).structured_content
-    assert r["count"] >= 40 and any(i["id"] == 16 for i in r["items"])
+    awards = (await client.call_tool("ik_lists", {"kind": "awards"})).structured_content
+    assert awards["kind"] == "awards" and awards["count"] == len(awards["items"]) > 0
+    assert all(isinstance(item["id"], int) and item["name"] for item in awards["items"])
     await asyncio.sleep(2)
-    r = (await client.call_tool("ik_browse", {"category": "325", "filters": ["15=16"]})).structured_content
-    assert r["total"] >= 1 and r["books"][0]["discount_pct"] == 30
+    plain = (await client.call_tool("ik_browse", {"category": "325"})).structured_content
+    await asyncio.sleep(2)
+    award_id = awards["items"][0]["id"]
+    r = (await client.call_tool("ik_browse", {"category": "325", "filters": [f"15={award_id}"]})).structured_content
+    assert r["category_id"] == 325 and 0 < len(r["books"]) <= r["total"] < plain["total"]
+    assert all(book["discount_pct"] > 0 for book in r["books"])
 
 
 async def test_live_articles(client):
